@@ -1,0 +1,15 @@
+title = "Core"
+negative = -42
+enabled = true
+when = 1979-05-27T07:32:00Z
+values = [1, 2, 3]
+inline = {a = 1, b = "two"}
+
+[owner]
+name = "SStack"
+
+[[items]]
+name = "first"
+
+[[items]]
+name = "second"
