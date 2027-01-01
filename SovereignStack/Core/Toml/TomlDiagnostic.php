@@ -15,6 +15,9 @@ final class TomlDiagnostic
     public const CATEGORY_VALUE = 'value conversion';
     public const CATEGORY_RESOURCE = 'resource';
 
+    /**
+     * @param array<string, scalar|null> $context
+     */
     private function __construct(
         private string $code,
         private string $category,
@@ -24,6 +27,9 @@ final class TomlDiagnostic
     ) {
     }
 
+    /**
+     * @param array<array-key, mixed> $context
+     */
     public static function create(
         string $code,
         string $category,
@@ -91,6 +97,9 @@ final class TomlDiagnostic
         return $this->span;
     }
 
+    /**
+     * @return array<string, scalar|null>
+     */
     public function context(): array
     {
         return $this->context;

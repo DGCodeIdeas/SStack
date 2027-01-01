@@ -6,6 +6,7 @@ namespace SovereignStack\Core\Toml\Internal;
 
 final class SourceMap
 {
+    /** @var list<int> */
     private array $lineStarts = [0];
     private ?int $invalidUtf8Offset;
 
@@ -49,7 +50,6 @@ final class SourceMap
 
         $lineIndex = $this->lineIndex($offset);
         $lineStart = $this->lineStarts[$lineIndex];
-        assert(is_int($lineStart));
         $column = Utf8::scalarLengthBetween($this->input, $lineStart, $offset) + 1;
 
         return new SourceLocation($offset, $lineIndex + 1, $column);

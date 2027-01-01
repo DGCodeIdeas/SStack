@@ -8,24 +8,47 @@ use SovereignStack\Core\Toml\TomlDiagnostic;
 
 final class StructuralState
 {
+    /** @var array<string, mixed> */
     private array $root = [];
+
+    /** @var list<int|string> */
     private array $currentPath = [];
+
+    /** @var array<string, true> */
     private array $tablePaths = [];
+
+    /** @var array<string, true> */
     private array $arrayTablePaths = [];
+
+    /** @var array<string, true> */
     private array $valuePaths = [];
+
+    /** @var array<string, int> */
     private array $entryCounts = [];
+
+    /** @var array<string, int> */
     private array $arrayCounts = [];
 
+    /**
+     * @return list<int|string>
+     */
     public function currentPath(): array
     {
         return $this->currentPath;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function root(): array
     {
         return $this->root;
     }
 
+    /**
+     * @param list<int|string> $path
+     * @return list<int|string>
+     */
     public function normalizePath(array $path): array
     {
         $current = &$this->root;
@@ -34,7 +57,6 @@ final class StructuralState
 
         for ($i = 0; $i < $count; $i++) {
             $segment = $path[$i];
-            assert(is_int($segment) || is_string($segment));
             $key = $this->pathKey($normalized);
 
             if (isset($this->arrayTablePaths[$key]) && is_string($segment) && $this->isList($current) && count($current) > 0) {
@@ -56,22 +78,29 @@ final class StructuralState
         return $normalized;
     }
 
+    /**
+     * @param list<int|string> $path
+     */
     public function entryCount(array $path): int
     {
         $count = $this->entryCounts[$this->pathKey($this->normalizePath($path))] ?? 0;
-        assert(is_int($count));
 
         return $count;
     }
 
+    /**
+     * @param list<int|string> $path
+     */
     public function arrayItemCount(array $path): int
     {
         $count = $this->arrayCounts[$this->pathKey($this->normalizePath($path))] ?? 0;
-        assert(is_int($count));
 
         return $count;
     }
 
+    /**
+     * @param list<int|string> $path
+     */
     public function selectTable(array $path, bool $arrayTable, SourceSpan $span): void
     {
         $path = $this->normalizePath($path);
@@ -114,6 +143,9 @@ final class StructuralState
         $this->entryCounts[$key] ??= 0;
     }
 
+    /**
+     * @param list<int|string> $path
+     */
     public function put(array $path, mixed $value, SourceSpan $span): void
     {
         $path = $this->normalizePath($path);
@@ -130,10 +162,13 @@ final class StructuralState
         $this->valuePaths[$this->pathKey($path)] = true;
         $parentKey = $this->pathKey($parent);
         $count = $this->entryCounts[$parentKey] ?? 0;
-        assert(is_int($count));
         $this->entryCounts[$parentKey] = $count + 1;
     }
 
+    /**
+     * @param list<int|string> $path
+     * @return array<array-key, mixed>
+     */
     private function &access(array $path, bool $create, SourceSpan $span): array
     {
         $path = $this->normalizePath($path);
@@ -141,7 +176,6 @@ final class StructuralState
         $traversed = [];
 
         foreach ($path as $segment) {
-            assert(is_int($segment) || is_string($segment));
             $traversed[] = $segment;
             $key = $this->pathKey($traversed);
 
@@ -170,6 +204,9 @@ final class StructuralState
         return $current;
     }
 
+    /**
+     * @param array<array-key, mixed> $value
+     */
     private function isList(array $value): bool
     {
         $expected = 0;
@@ -183,6 +220,9 @@ final class StructuralState
         return true;
     }
 
+    /**
+     * @param list<int|string> $path
+     */
     private function pathKey(array $path): string
     {
         return json_encode($path, JSON_THROW_ON_ERROR);

@@ -8,12 +8,15 @@ use SovereignStack\Core\Toml\TomlDiagnostic;
 
 final class SemanticValidator
 {
+    /**
+     * @param list<Token> $tokens
+     * @return list<string>
+     */
     public static function keyValues(array $tokens): array
     {
         $values = [];
 
         foreach ($tokens as $token) {
-            assert($token instanceof Token);
             if ($token->type() === Token::STRING) {
                 $values[] = $token->value();
                 continue;
@@ -34,13 +37,16 @@ final class SemanticValidator
         return $values;
     }
 
+    /**
+     * @param array<string, mixed> $table
+     * @param list<Token> $keyTokens
+     */
     public static function putUnique(array &$table, array $keyTokens, mixed $value, SourceSpan $span): void
     {
         $segments = self::keyValues($keyTokens);
         $last = array_pop($segments);
-        assert(is_int($last) || is_string($last));
-        foreach ($segments as $segment) {
-            assert(is_int($segment) || is_string($segment));
+        if ($last === null) {
+            throw self::structuralError('KEY_INVALID', 'A key segment is required.', $span);
         }
         $current = &$table;
 

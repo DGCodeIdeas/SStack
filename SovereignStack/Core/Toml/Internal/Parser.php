@@ -11,6 +11,9 @@ final class Parser
     private int $index = 0;
     private StructuralState $state;
 
+    /**
+     * @param list<Token> $tokens
+     */
     public function __construct(
         private array $tokens,
         private SourceMap $source,
@@ -19,6 +22,9 @@ final class Parser
         $this->state = new StructuralState();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function parse(): array
     {
         while (true) {
@@ -76,12 +82,14 @@ final class Parser
         $fullPath = $this->state->normalizePath([...$this->state->currentPath(), ...$keyPath]);
         $parentPath = array_slice($fullPath, 0, -1);
         $firstKeyToken = $keyTokens[0];
-        assert($firstKeyToken instanceof Token);
         $this->resources->checkTableCount($this->state->entryCount($parentPath) + 1, $firstKeyToken->span());
         $value = $this->parseValue(count($this->state->currentPath()));
         $this->state->put($fullPath, $value, $firstKeyToken->span());
     }
 
+    /**
+     * @return list<Token>
+     */
     private function parseKeyPath(): array
     {
         $tokens = [$this->parseKeyToken()];
@@ -148,6 +156,9 @@ final class Parser
         throw $this->error('SYNTAX_VALUE_EXPECTED', 'A value was expected.', $token->span());
     }
 
+    /**
+     * @return list<mixed>
+     */
     private function parseArray(int $depth): array
     {
         $this->resources->checkDepth($depth, $this->peek()->span());
@@ -177,10 +188,14 @@ final class Parser
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function parseInlineTable(int $depth): array
     {
         $this->resources->checkDepth($depth, $this->peek()->span());
         $this->expectSymbol('{');
+        /** @var array<string, mixed> $result */
         $result = [];
 
         if ($this->consumeIfSymbol('}')) {
@@ -195,7 +210,6 @@ final class Parser
             $keyTokens = $this->parseKeyPath();
             SemanticValidator::keyValues($keyTokens);
             $firstKeyToken = $keyTokens[0];
-            assert($firstKeyToken instanceof Token);
             $this->expectSymbol('=');
             $this->resources->checkTableCount(count($result) + 1, $firstKeyToken->span());
             $value = $this->parseValue($depth);
@@ -248,7 +262,6 @@ final class Parser
         $index = $this->index + $offset;
 
         $token = $this->tokens[$index] ?? $this->tokens[count($this->tokens) - 1];
-        assert($token instanceof Token);
 
         return $token;
     }
@@ -256,7 +269,6 @@ final class Parser
     private function consume(): Token
     {
         $token = $this->tokens[$this->index];
-        assert($token instanceof Token);
         if ($token->type() !== Token::EOF) {
             $this->index++;
         }

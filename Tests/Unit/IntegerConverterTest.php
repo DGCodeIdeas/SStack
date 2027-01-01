@@ -33,8 +33,8 @@ final class IntegerConverterTest extends TestCase
             try {
                 $operation();
                 self::fail('Expected integer conversion failure.');
-            } catch (IntegerRangeException) {
-                self::assertTrue(true);
+            } catch (IntegerRangeException $exception) {
+                self::assertNotSame('', $exception->getMessage());
             }
         }
     }

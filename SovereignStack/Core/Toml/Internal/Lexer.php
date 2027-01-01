@@ -18,6 +18,9 @@ final class Lexer
         $this->length = $source->length();
     }
 
+    /**
+     * @return list<Token>
+     */
     public function tokenize(): array
     {
         $tokens = [];

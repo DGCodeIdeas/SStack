@@ -19,6 +19,9 @@ final class TomlParser
         $this->limits = $limits ?? TomlParserLimits::defaults();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function parse(string $input): array
     {
         $source = SourceMap::create($input);

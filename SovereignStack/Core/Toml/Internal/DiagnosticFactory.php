@@ -9,6 +9,9 @@ use SovereignStack\Core\Toml\TomlDiagnostic;
 
 final class DiagnosticFactory
 {
+    /**
+     * @param array<array-key, mixed> $context
+     */
     public static function error(
         string $code,
         string $category,
