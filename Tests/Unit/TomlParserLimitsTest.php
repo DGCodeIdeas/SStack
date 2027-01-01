@@ -15,9 +15,9 @@ final class TomlParserLimitsTest extends TestCase
         self::assertSame(1048576, $defaults->maxInputBytes());
         self::assertSame(65536, $defaults->maxDecodedStringBytes());
         self::assertSame(1024, $defaults->maxKeyScalars());
-        self::assertNull($defaults->maxDepth());
-        self::assertNull($defaults->maxArrayElements());
-        self::assertNull($defaults->maxTableEntries());
+        self::assertSame(100, $defaults->maxDepth());
+        self::assertSame(10000, $defaults->maxArrayElements());
+        self::assertSame(10000, $defaults->maxTableEntries());
 
         $limits = TomlParserLimits::fromOptions([
             'maxInputBytes' => 10,
@@ -43,8 +43,8 @@ final class TomlParserLimitsTest extends TestCase
             try {
                 TomlParserLimits::fromOptions(['maxInputBytes' => $value]);
                 self::fail('Invalid limit option was accepted.');
-            } catch (\InvalidArgumentException) {
-                self::assertTrue(true);
+            } catch (\InvalidArgumentException $exception) {
+                self::assertNotSame('', $exception->getMessage());
             }
         }
 

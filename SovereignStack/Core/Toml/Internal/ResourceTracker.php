@@ -55,10 +55,10 @@ final class ResourceTracker
         $this->assertWithin($this->limits->maxTableEntries(), $actual, 'RESOURCE_TABLE_LIMIT', $span);
     }
 
-    private function assertWithin(?int $limit, int $actual, string $code, SourceSpan $span): void
+    private function assertWithin(int $limit, int $actual, string $code, SourceSpan $span): void
     {
         $this->assertNonNegative($actual, $span);
-        if ($limit !== null && $actual > $limit) {
+        if ($actual > $limit) {
             throw DiagnosticFactory::error(
                 $code,
                 TomlDiagnostic::CATEGORY_RESOURCE,

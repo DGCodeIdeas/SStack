@@ -25,10 +25,18 @@ final class TomlParserTest extends TestCase
         self::assertSame('Z', $result['when']->offsetDesignation());
         self::assertSame([1, 2, 3], $result['values']);
         self::assertSame(['a' => 1, 'b' => 'two'], $result['inline']);
-        self::assertSame('SStack', $result['owner']['name']);
-        self::assertCount(2, $result['items']);
-        self::assertSame('first', $result['items'][0]['name']);
-        self::assertSame('second', $result['items'][1]['name']);
+        $owner = $result['owner'];
+        self::assertIsArray($owner);
+        self::assertSame('SStack', $owner['name']);
+        $items = $result['items'];
+        self::assertIsArray($items);
+        self::assertCount(2, $items);
+        $firstItem = $items[0];
+        $secondItem = $items[1];
+        self::assertIsArray($firstItem);
+        self::assertIsArray($secondItem);
+        self::assertSame('first', $firstItem['name']);
+        self::assertSame('second', $secondItem['name']);
     }
 
     public function testNestedArraysOfTablesUseTheLatestElement(): void
@@ -49,10 +57,24 @@ name = "plantain"
 TOML;
         $result = (new TomlParser())->parse($input);
 
-        self::assertCount(2, $result['fruits']);
-        self::assertSame('red', $result['fruits'][0]['physical']['color']);
-        self::assertCount(2, $result['fruits'][0]['varieties']);
-        self::assertSame('plantain', $result['fruits'][1]['varieties'][0]['name']);
+        $fruits = $result['fruits'];
+        self::assertIsArray($fruits);
+        self::assertCount(2, $fruits);
+        $firstFruit = $fruits[0];
+        $secondFruit = $fruits[1];
+        self::assertIsArray($firstFruit);
+        self::assertIsArray($secondFruit);
+        $physical = $firstFruit['physical'];
+        self::assertIsArray($physical);
+        self::assertSame('red', $physical['color']);
+        $varieties = $firstFruit['varieties'];
+        self::assertIsArray($varieties);
+        self::assertCount(2, $varieties);
+        $secondVarieties = $secondFruit['varieties'];
+        self::assertIsArray($secondVarieties);
+        $plantain = $secondVarieties[0];
+        self::assertIsArray($plantain);
+        self::assertSame('plantain', $plantain['name']);
     }
 
     public function testUnicodeEscapesAndCrLf(): void
@@ -102,6 +124,104 @@ TOML;
         $this->assertParserDiagnostic('value = [[1]]', 'RESOURCE_DEPTH_LIMIT', $depthLimits);
         $this->assertParserDiagnostic("[[items]]\n[[items]]", 'RESOURCE_ARRAY_LIMIT', $arrayLimits);
         $this->assertParserDiagnostic("[table]\na = 1\nb = 2", 'RESOURCE_TABLE_LIMIT', $tableLimits);
+    }
+
+    public function testDefaultDepthBoundary(): void
+    {
+        $accepted = 'value = ' . str_repeat('[', 100) . '0' . str_repeat(']', 100);
+        $result = (new TomlParser())->parse($accepted);
+
+        self::assertIsArray($result['value']);
+        $this->assertParserDiagnostic(
+            'value = ' . str_repeat('[', 101) . '0' . str_repeat(']', 101),
+            'RESOURCE_DEPTH_LIMIT',
+        );
+    }
+
+    public function testDefaultArrayElementBoundary(): void
+    {
+        $input = static fn (int $count): string => 'value = [' . implode(',', array_fill(0, $count, '0')) . ']';
+        $result = (new TomlParser())->parse($input(10000));
+
+        $values = $result['value'];
+        self::assertIsArray($values);
+        self::assertCount(10000, $values);
+        $this->assertParserDiagnostic($input(10001), 'RESOURCE_ARRAY_LIMIT');
+    }
+
+    public function testDefaultTableEntryBoundary(): void
+    {
+        $input = static function (int $count): string {
+            $lines = [];
+            for ($index = 0; $index < $count; $index++) {
+                $lines[] = 'key' . $index . ' = 0';
+            }
+
+            return implode("\n", $lines);
+        };
+        $result = (new TomlParser())->parse($input(10000));
+
+        self::assertCount(10000, $result);
+        $this->assertParserDiagnostic($input(10001), 'RESOURCE_TABLE_LIMIT');
+    }
+
+    public function testNestedArrayAndTableCountsAreIndependent(): void
+    {
+        $limits = TomlParserLimits::fromOptions([
+            'maxDepth' => 3,
+            'maxArrayElements' => 2,
+            'maxTableEntries' => 2,
+        ]);
+        $input = "root = [[1, 2], [3, 4]]\n[one]\na = 1\nb = 2\n[two]\na = 1\nb = 2";
+        $result = (new TomlParser($limits))->parse($input);
+
+        $root = $result['root'];
+        $one = $result['one'];
+        $two = $result['two'];
+        self::assertIsArray($root);
+        self::assertIsArray($one);
+        self::assertIsArray($two);
+        self::assertCount(2, $root);
+        self::assertCount(2, $one);
+        self::assertCount(2, $two);
+        $this->assertParserDiagnostic('root = [[1, 2], [3, 4], [5, 6]]', 'RESOURCE_ARRAY_LIMIT', $limits);
+        $this->assertParserDiagnostic("[one]\na = 1\nb = 2\nc = 3", 'RESOURCE_TABLE_LIMIT', $limits);
+    }
+
+    public function testInlineTableBoundaryAndDuplicateAccounting(): void
+    {
+        $limits = TomlParserLimits::fromOptions(['maxTableEntries' => 2]);
+        $result = (new TomlParser($limits))->parse('value = {a = 1, b = 2}');
+
+        self::assertSame(['a' => 1, 'b' => 2], $result['value']);
+        $this->assertParserDiagnostic('value = {a = 1, b = 2, c = 3}', 'RESOURCE_TABLE_LIMIT', $limits);
+
+        $duplicateLimits = TomlParserLimits::fromOptions(['maxTableEntries' => 1]);
+        $this->assertParserDiagnostic('value = {a = 1, a = 2}', 'RESOURCE_TABLE_LIMIT', $duplicateLimits);
+        $this->assertParserDiagnostic("a = 1\na = 2", 'RESOURCE_TABLE_LIMIT', $duplicateLimits);
+    }
+
+    public function testArraysOfTablesCountItemsAndEntriesSeparately(): void
+    {
+        $limits = TomlParserLimits::fromOptions([
+            'maxArrayElements' => 2,
+            'maxTableEntries' => 1,
+        ]);
+        $input = "[[items]]\na = 1\n[[items]]\nb = 2";
+        $result = (new TomlParser($limits))->parse($input);
+
+        $items = $result['items'];
+        self::assertIsArray($items);
+        self::assertCount(2, $items);
+        $this->assertParserDiagnostic($input . "\n[[items]]", 'RESOURCE_ARRAY_LIMIT', $limits);
+        $this->assertParserDiagnostic("[[items]]\na = 1\nb = 2", 'RESOURCE_TABLE_LIMIT', $limits);
+    }
+
+    public function testInvalidArrayEntryCannotBypassResourceAccounting(): void
+    {
+        $limits = TomlParserLimits::fromOptions(['maxArrayElements' => 1]);
+
+        $this->assertParserDiagnostic('value = [1, 1.5]', 'RESOURCE_ARRAY_LIMIT', $limits);
     }
 
     private function assertParserDiagnostic(string $input, string $code, ?TomlParserLimits $limits = null): void
